@@ -1,0 +1,23 @@
+{
+  "All files": "Alle filer",
+  "Choose the display": "Vælg skærmen",
+  "Could not listen for the portal file picker response.": "Kunne ikke lytte efter svar fra portalens filvælger.",
+  "Could not open the image: %1": "Kunne ikke åbne billedet: %1",
+  "Could not save the crop: %1": "Kunne ikke gemme udsnittet: %1",
+  "Drop an image to crop it": "Slip et billede her for at beskære det",
+  "Images": "Billeder",
+  "Move the crop": "Flyt udsnittet",
+  "Move the crop by one pixel": "Flyt udsnittet én pixel",
+  "Only local files can be opened.": "Kun lokale filer kan åbnes.",
+  "Open": "Åbn",
+  "Open image": "Åbn billede",
+  "Quit": "Afslut",
+  "Reset the crop": "Nulstil udsnittet",
+  "Resize the crop": "Ændr udsnittets størrelse",
+  "Save": "Gem",
+  "Save the crop as a new image": "Gem udsnittet som et nyt billede",
+  "Saved %1": "Gemt: %1",
+  "Show or hide the shortcuts": "Vis eller skjul genvejene",
+  "The XDG desktop portal file chooser is not available.": "XDG-skrivebordsportalens filvælger er ikke tilgængelig.",
+  "The portal file picker failed: %1": "Portalens filvælger mislykkedes: %1"
+}

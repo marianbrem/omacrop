@@ -1,0 +1,35 @@
+# Omacrop
+
+Crop an image to the shape of your display. Open an image, choose which display it is for, move or resize the crop, and save. It follows your Omarchy theme and language.
+
+![Omacrop cropping a wallpaper to 21:9](docs/screenshot.png)
+
+The original is never changed. The crop is saved beside it with the aspect ratio in its name: `city.jpg` becomes `city-21x9.jpg`, then `city-21x9-2.jpg` if that name is taken. JPEG, PNG, WebP, TIFF and BMP keep their format; anything else is saved as PNG. The crop keeps the image's own pixels and is never scaled.
+
+The crop has the display's exact shape, while the name uses the common one: a 3440×1440 display is 43:18, and everyone calls it 21:9.
+
+## Use
+
+Open Omacrop from the app launcher, or run `omacrop photo.jpg`. Dropping an image on the window opens it too. Drag inside the crop to move it, drag an edge or corner to resize it, or scroll to resize it around its middle.
+
+| Key | Action |
+| --- | --- |
+| O, Ctrl+O | Open an image |
+| Space, Enter, Ctrl+S | Save the crop as a new image |
+| 1–9, Tab | Choose the display |
+| Arrows | Move the crop by 10 pixels |
+| Shift+arrows | Move the crop by one pixel |
+| + / − | Resize the crop |
+| R | Reset the crop |
+| ? | Show or hide the shortcuts |
+| Q | Quit |
+
+## Build
+
+```sh
+bin/build
+bin/test
+cmake --install build --prefix ~/.local
+```
+
+The file picker is adapted from [Omacut](https://github.com/omacom/omacut).

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Omacrop
+Comment=Crop an image to the shape of your display
+Comment[da]=Beskær et billede til din skærms format
+Exec=omacrop %f
+Icon=omacrop
+Terminal=false
+Categories=Graphics;
+Keywords=crop;image;wallpaper;aspect;ratio;
+MimeType=image/png;image/jpeg;image/webp;image/tiff;image/bmp;
+StartupWMClass=omacrop

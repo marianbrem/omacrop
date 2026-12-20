@@ -1,0 +1,104 @@
+#pragma once
+
+#include <QImage>
+#include <QList>
+#include <QMutex>
+#include <QObject>
+#include <QRectF>
+#include <QSize>
+#include <QUrl>
+#include <QVariantList>
+
+#include "displays.h"
+
+// The open image and the crop on it, in the image's own pixels. The crop
+// always has the chosen display's shape and always lies inside the image.
+class Backend : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool hasImage READ hasImage NOTIFY imageChanged)
+    Q_PROPERTY(QSize imageSize READ imageSize NOTIFY imageChanged)
+    Q_PROPERTY(QString fileName READ fileName NOTIFY imageChanged)
+    Q_PROPERTY(QString previewUrl READ previewUrl NOTIFY imageChanged)
+    Q_PROPERTY(QRectF crop READ crop NOTIFY cropChanged)
+    Q_PROPERTY(QRect output READ output NOTIFY cropChanged)
+    Q_PROPERTY(QVariantList displays READ displays NOTIFY displaysChanged)
+    Q_PROPERTY(int displayIndex READ displayIndex NOTIFY displaysChanged)
+    Q_PROPERTY(bool busy READ busy NOTIFY statusChanged)
+    Q_PROPERTY(QString savedName READ savedName NOTIFY statusChanged)
+    Q_PROPERTY(Problem problem READ problem NOTIFY statusChanged)
+    Q_PROPERTY(QString problemDetail READ problemDetail NOTIFY statusChanged)
+
+public:
+    // What went wrong, worded in QML so it follows a language switch.
+    enum Problem { NoProblem, NotLocal, OpenFailed, SaveFailed, PickerFailed };
+    Q_ENUM(Problem)
+
+    explicit Backend(QObject *parent = nullptr) : QObject(parent) {}
+
+    bool hasImage() const { return !m_image.isNull(); }
+    QSize imageSize() const { return m_image.size(); }
+    QString fileName() const;
+    QString previewUrl() const;
+    QRectF crop() const { return m_crop; }
+    QRect output() const;
+    QVariantList displays() const;
+    int displayIndex() const { return m_displayIndex; }
+    bool busy() const { return m_opening || m_saving; }
+    QString savedName() const;
+    Problem problem() const { return m_problem; }
+    QString problemDetail() const { return m_problemDetail; }
+
+    // Read by the QML image loader's thread.
+    QImage preview() const;
+
+    void setDisplays(const QList<Monitor> &displays);
+    void pickerFailed(const QString &detail) { fail(PickerFailed, detail); }
+
+    Q_INVOKABLE void open(const QUrl &url);
+    Q_INVOKABLE void save();
+    Q_INVOKABLE void selectDisplay(int index);
+    Q_INVOKABLE void resetCrop();
+    Q_INVOKABLE void nudge(qreal dx, qreal dy);
+    // Resizes around the crop's middle.
+    Q_INVOKABLE void scaleCrop(qreal factor);
+    // A drag is measured from where it began, so rounding and clamping along
+    // the way never add up.
+    Q_INVOKABLE void beginDrag() { m_dragStart = m_crop; }
+    Q_INVOKABLE void dragMove(qreal dx, qreal dy);
+    // The grabbed side: -1 left or top, 1 right or bottom, 0 neither.
+    Q_INVOKABLE void dragResize(int horizontal, int vertical, qreal dx, qreal dy);
+
+signals:
+    void imageChanged();
+    void cropChanged();
+    void displaysChanged();
+    void statusChanged();
+
+private:
+    qreal ratio() const;
+    QSizeF largestCrop() const;
+    qreal smallestWidth() const;
+    void setCrop(QRectF crop);
+    void clearStatus();
+    void fail(Problem problem, const QString &detail);
+
+    QImage m_image;
+    QString m_path;
+    mutable QMutex m_previewLock;
+    QImage m_preview;
+    int m_revision = 0;
+    int m_openRequest = 0;
+
+    QRectF m_crop;
+    QRectF m_dragStart;
+
+    QList<Monitor> m_displays;
+    int m_displayIndex = -1;
+    QString m_pickedDisplay;
+
+    bool m_opening = false;
+    bool m_saving = false;
+    QString m_savedPath;
+    Problem m_problem = NoProblem;
+    QString m_problemDetail;
+};

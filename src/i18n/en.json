@@ -1,0 +1,23 @@
+{
+  "All files": "All files",
+  "Choose the display": "Choose the display",
+  "Could not listen for the portal file picker response.": "Could not listen for the portal file picker response.",
+  "Could not open the image: %1": "Could not open the image: %1",
+  "Could not save the crop: %1": "Could not save the crop: %1",
+  "Drop an image to crop it": "Drop an image to crop it",
+  "Images": "Images",
+  "Move the crop": "Move the crop",
+  "Move the crop by one pixel": "Move the crop by one pixel",
+  "Only local files can be opened.": "Only local files can be opened.",
+  "Open": "Open",
+  "Open image": "Open image",
+  "Quit": "Quit",
+  "Reset the crop": "Reset the crop",
+  "Resize the crop": "Resize the crop",
+  "Save": "Save",
+  "Save the crop as a new image": "Save the crop as a new image",
+  "Saved %1": "Saved %1",
+  "Show or hide the shortcuts": "Show or hide the shortcuts",
+  "The XDG desktop portal file chooser is not available.": "The XDG desktop portal file chooser is not available.",
+  "The portal file picker failed: %1": "The portal file picker failed: %1"
+}
