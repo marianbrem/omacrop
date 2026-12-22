@@ -1,9 +1,11 @@
 {
+  "%1 is now the background on %2": "%1 is now the background on %2",
   "All files": "All files",
   "Choose the display": "Choose the display",
   "Could not listen for the portal file picker response.": "Could not listen for the portal file picker response.",
   "Could not open the image: %1": "Could not open the image: %1",
   "Could not save the crop: %1": "Could not save the crop: %1",
+  "Could not set the background: %1": "Could not set the background: %1",
   "Drop an image to crop it": "Drop an image to crop it",
   "Images": "Images",
   "Move the crop": "Move the crop",
@@ -15,9 +17,12 @@
   "Reset the crop": "Reset the crop",
   "Resize the crop": "Resize the crop",
   "Save": "Save",
+  "Save the crop and set it as the display's background": "Save the crop and set it as the display's background",
   "Save the crop as a new image": "Save the crop as a new image",
   "Saved %1": "Saved %1",
+  "Set as background": "Set as background",
   "Show or hide the shortcuts": "Show or hide the shortcuts",
+  "The Omarchy shell did not answer.": "The Omarchy shell did not answer.",
   "The XDG desktop portal file chooser is not available.": "The XDG desktop portal file chooser is not available.",
   "The portal file picker failed: %1": "The portal file picker failed: %1"
 }

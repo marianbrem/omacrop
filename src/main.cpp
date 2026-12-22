@@ -18,6 +18,7 @@
 #include "previewprovider.h"
 #include "theme.h"
 #include "translator.h"
+#include "wallpaper.h"
 
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
@@ -46,6 +47,11 @@ int main(int argc, char *argv[]) {
     const auto showDisplays = [&] { backend.setDisplays(displays.list()); };
     QObject::connect(&displays, &Displays::changed, &backend, showDisplays);
     showDisplays();
+
+    Wallpaper wallpaper;
+    backend.setCanSetBackground(wallpaper.available());
+    QObject::connect(&backend, &Backend::backgroundWanted, &wallpaper, &Wallpaper::set);
+    QObject::connect(&wallpaper, &Wallpaper::finished, &backend, &Backend::backgroundSet);
 
     PortalFilePicker picker;
     QObject::connect(&picker, &FilePicker::openSelected, &backend, &Backend::open);

@@ -25,12 +25,15 @@ class Backend : public QObject {
     Q_PROPERTY(int displayIndex READ displayIndex NOTIFY displaysChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY statusChanged)
     Q_PROPERTY(QString savedName READ savedName NOTIFY statusChanged)
+    // The display whose background the saved crop has just become.
+    Q_PROPERTY(QString backgroundDisplay READ backgroundDisplay NOTIFY statusChanged)
+    Q_PROPERTY(bool canSetBackground READ canSetBackground NOTIFY statusChanged)
     Q_PROPERTY(Problem problem READ problem NOTIFY statusChanged)
     Q_PROPERTY(QString problemDetail READ problemDetail NOTIFY statusChanged)
 
 public:
     // What went wrong, worded in QML so it follows a language switch.
-    enum Problem { NoProblem, NotLocal, OpenFailed, SaveFailed, PickerFailed };
+    enum Problem { NoProblem, NotLocal, OpenFailed, SaveFailed, PickerFailed, BackgroundFailed };
     Q_ENUM(Problem)
 
     explicit Backend(QObject *parent = nullptr) : QObject(parent) {}
@@ -43,8 +46,10 @@ public:
     QRect output() const;
     QVariantList displays() const;
     int displayIndex() const { return m_displayIndex; }
-    bool busy() const { return m_opening || m_saving; }
+    bool busy() const { return m_opening || m_saving || m_settingBackground; }
     QString savedName() const;
+    QString backgroundDisplay() const { return m_backgroundDisplay; }
+    bool canSetBackground() const { return m_canSetBackground; }
     Problem problem() const { return m_problem; }
     QString problemDetail() const { return m_problemDetail; }
 
@@ -54,8 +59,14 @@ public:
     void setDisplays(const QList<Monitor> &displays);
     void pickerFailed(const QString &detail) { fail(PickerFailed, detail); }
 
+    void setCanSetBackground(bool can);
+    // The answer to backgroundWanted(); an empty error is success.
+    void backgroundSet(const QString &error);
+
     Q_INVOKABLE void open(const QUrl &url);
     Q_INVOKABLE void save();
+    // Saves the crop if it isn't yet, and makes it its display's background.
+    Q_INVOKABLE void setAsBackground();
     Q_INVOKABLE void selectDisplay(int index);
     Q_INVOKABLE void resetCrop();
     Q_INVOKABLE void nudge(qreal dx, qreal dy);
@@ -73,12 +84,15 @@ signals:
     void cropChanged();
     void displaysChanged();
     void statusChanged();
+    void backgroundWanted(const QString &display, const QString &path);
 
 private:
     qreal ratio() const;
     QSizeF largestCrop() const;
     qreal smallestWidth() const;
     void setCrop(QRectF crop);
+    void saveCrop(const QString &backgroundFor);
+    void requestBackground(const QString &display, const QString &path);
     void clearStatus();
     void fail(Problem problem, const QString &detail);
 
@@ -98,6 +112,11 @@ private:
 
     bool m_opening = false;
     bool m_saving = false;
+    bool m_settingBackground = false;
+    bool m_canSetBackground = false;
+    QString m_requestedDisplay;
+    QString m_requestedPath;
+    QString m_backgroundDisplay;
     QString m_savedPath;
     Problem m_problem = NoProblem;
     QString m_problemDetail;

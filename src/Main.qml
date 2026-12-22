@@ -29,6 +29,7 @@ ApplicationWindow {
         case 2: return qsTr("Could not open the image: %1").arg(detail)
         case 3: return qsTr("Could not save the crop: %1").arg(detail)
         case 4: return detail
+        case 5: return qsTr("Could not set the background: %1").arg(detail)
         }
         return ""
     }
@@ -41,6 +42,7 @@ ApplicationWindow {
     Shortcut { sequence: "Q"; onActivated: win.close() }
     Shortcut { sequences: ["O", StandardKey.Open]; enabled: !help.opened; onActivated: picker.openImage() }
     Shortcut { sequences: ["Space", "Return", "Enter", StandardKey.Save]; enabled: win.editing; onActivated: backend.save() }
+    Shortcut { sequence: "B"; enabled: win.editing && backend.canSetBackground; onActivated: backend.setAsBackground() }
     Shortcut { sequence: "R"; enabled: win.editing; onActivated: backend.resetCrop() }
     Shortcut { sequences: ["+", "="]; enabled: win.editing; onActivated: backend.scaleCrop(1.05) }
     Shortcut { sequence: "-"; enabled: win.editing; onActivated: backend.scaleCrop(1 / 1.05) }
@@ -358,6 +360,7 @@ ApplicationWindow {
                         color: backend.problem ? (theme.colors.red || theme.foreground)
                              : backend.savedName ? theme.accent : win.quiet
                         text: backend.problem ? win.problemText(backend.problem, backend.problemDetail)
+                            : backend.backgroundDisplay ? qsTr("%1 is now the background on %2").arg(backend.savedName).arg(backend.backgroundDisplay)
                             : backend.savedName ? qsTr("Saved %1").arg(backend.savedName)
                             : backend.hasImage ? win.pixels(backend.output.width, backend.output.height) : ""
                     }
@@ -369,6 +372,16 @@ ApplicationWindow {
                         Material.roundedScale: theme.radius
                         focusPolicy: Qt.NoFocus
                         onClicked: picker.openImage()
+                    }
+                    Button {
+                        objectName: "backgroundButton"
+                        visible: backend.hasImage && backend.canSetBackground
+                        enabled: !backend.busy && backend.displayIndex >= 0
+                        text: qsTr("Set as background")
+                        flat: true
+                        Material.roundedScale: theme.radius
+                        focusPolicy: Qt.NoFocus
+                        onClicked: backend.setAsBackground()
                     }
                     AccentButton {
                         objectName: "saveButton"
@@ -408,6 +421,7 @@ ApplicationWindow {
                 model: [
                     { keys: "O", action: qsTr("Open image") },
                     { keys: "Space", action: qsTr("Save the crop as a new image") },
+                    { keys: "B", action: qsTr("Save the crop and set it as the display's background") },
                     { keys: "1–9, Tab", action: qsTr("Choose the display") },
                     { keys: "← ↑ ↓ →", action: qsTr("Move the crop") },
                     { keys: "Shift + ← ↑ ↓ →", action: qsTr("Move the crop by one pixel") },

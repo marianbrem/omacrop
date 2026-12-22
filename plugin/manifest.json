@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "omacrop.background",
+  "name": "Omacrop background",
+  "version": "1.0.0",
+  "author": "Omacrop",
+  "description": "Shows a crop from Omacrop as the background of one display",
+  "kinds": ["service"],
+  "entryPoints": { "service": "Service.qml" }
+}

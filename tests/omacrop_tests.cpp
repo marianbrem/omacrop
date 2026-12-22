@@ -21,6 +21,7 @@
 #include "previewprovider.h"
 #include "theme.h"
 #include "translator.h"
+#include "wallpaper.h"
 
 namespace {
 
@@ -385,6 +386,81 @@ private slots:
         QTRY_COMPARE(backend.problem(), Backend::SaveFailed);
     }
 
+    void backgroundIsSetForTheCropsDisplay() {
+        QTemporaryDir dir;
+        QVERIFY(picture(800, 600).save(dir.filePath("a.png")));
+        Backend backend;
+        QSignalSpy wanted(&backend, &Backend::backgroundWanted);
+        backend.setDisplays({wide(), tall()});
+        QVERIFY(load(backend, dir.filePath("a.png")));
+        backend.setAsBackground();
+        QVERIFY(!backend.busy());
+        backend.setCanSetBackground(true);
+
+        // Saves first, and is busy until the desktop answers.
+        backend.selectDisplay(1);
+        backend.setAsBackground();
+        QTRY_COMPARE(wanted.size(), 1);
+        QCOMPARE(wanted[0][0].toString(), tall().name);
+        QCOMPARE(wanted[0][1].toString(), dir.filePath("a-9x16.png"));
+        QVERIFY(backend.busy());
+        backend.backgroundSet("no");
+        QCOMPARE(backend.problem(), Backend::BackgroundFailed);
+        QVERIFY(!backend.busy());
+
+        // Trying again uses the crop already saved.
+        backend.setAsBackground();
+        QCOMPARE(wanted.size(), 2);
+        QCOMPARE(wanted[1][1], wanted[0][1]);
+        backend.backgroundSet({});
+        QCOMPARE(backend.problem(), Backend::NoProblem);
+        QCOMPARE(backend.backgroundDisplay(), tall().name);
+        backend.selectDisplay(0);
+        QVERIFY(backend.backgroundDisplay().isEmpty());
+    }
+
+    void wallpaperInstallsThePluginAndRemembersEachDisplay() {
+        QTemporaryDir home, bin;
+        const QString current = home.filePath(".local/state/omarchy/current");
+        QVERIFY(QDir().mkpath(current));
+        QVERIFY(write(current + "/theme.name", "mars\n"));
+        QVERIFY(write(home.filePath("sky.png"), "x"));
+        QVERIFY(QFile::link(home.filePath("sky.png"), current + "/background"));
+        // Knows the plugin only the second time it is asked to enable it.
+        const QString shell = bin.filePath("omarchy-shell");
+        QVERIFY(write(shell, "#!/bin/bash\necho \"$*\" >> '" + bin.path().toUtf8() + "/calls'\n"
+                             "[[ $2 == enablePlugin ]] || exit 0\n"
+                             "(( $(grep -c enablePlugin '" + bin.path().toUtf8() + "/calls') > 1 )) && echo ok || echo unknown\n"));
+        QFile::setPermissions(shell, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+
+        Wallpaper wallpaper(nullptr, home.path(), shell);
+        QVERIFY(wallpaper.available());
+        QSignalSpy finished(&wallpaper, &Wallpaper::finished);
+        wallpaper.set("DP-1", "/one.png");
+        QTRY_COMPARE(finished.size(), 1);
+        QCOMPARE(finished[0][0].toString(), QString());
+        QCOMPARE(contents(bin.filePath("calls")), QByteArray("shell rescanPlugins\n"
+                 "shell enablePlugin omacrop.background {}\nshell enablePlugin omacrop.background {}\n"));
+        const QString plugin = home.filePath(".config/omarchy/plugins/omacrop.background/");
+        QCOMPARE(contents(plugin + "Service.qml"), contents(":/plugin/Service.qml"));
+        QVERIFY(!contents(plugin + "manifest.json").isEmpty());
+
+        wallpaper.set("DP-2", "/two.png");
+        QTRY_COMPARE(finished.size(), 2);
+        const QJsonObject all = readCatalog(home.filePath(".local/state/omacrop/backgrounds.json"));
+        QCOMPARE(all.keys(), QStringList({"DP-1", "DP-2"}));
+        const QJsonObject one = all["DP-1"].toObject();
+        QCOMPARE(one["image"].toString(), QString("/one.png"));
+        QCOMPARE(one["theme"].toString(), QString("mars"));
+        QCOMPARE(one["background"].toString(), QFileInfo(home.filePath("sky.png")).canonicalFilePath());
+
+        Wallpaper silent(nullptr, home.path(), bin.filePath("missing"));
+        QSignalSpy failed(&silent, &Wallpaper::finished);
+        silent.set("DP-1", "/one.png");
+        QTRY_COMPARE(failed.size(), 1);
+        QVERIFY(!failed[0][0].toString().isEmpty());
+    }
+
     void themeFallsBack() {
         QTemporaryDir dir;
         Theme theme(dir.path());
@@ -662,6 +738,15 @@ private slots:
 
         QTest::keyClick(window, Qt::Key_Space);
         QTRY_COMPARE(status->property("text").toString(), QString("Saved a-9x16.png"));
+
+        // The background button is there only where the desktop can do it.
+        auto *background = item(window->contentItem(), "backgroundButton");
+        QVERIFY(background && !background->isVisible());
+        backend.setCanSetBackground(true);
+        QVERIFY(background->isVisible());
+        QTest::keyClick(window, Qt::Key_B);
+        backend.backgroundSet({});
+        QCOMPARE(status->property("text").toString(), QString("a-9x16.png is now the background on HDMI-A-1"));
 
         auto *help = window->findChild<QObject *>("help");
         QTest::keyClick(window, '?');

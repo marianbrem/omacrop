@@ -1,9 +1,11 @@
 {
+  "%1 is now the background on %2": "%1 er nu baggrund på %2",
   "All files": "Alle filer",
   "Choose the display": "Vælg skærmen",
   "Could not listen for the portal file picker response.": "Kunne ikke lytte efter svar fra portalens filvælger.",
   "Could not open the image: %1": "Kunne ikke åbne billedet: %1",
   "Could not save the crop: %1": "Kunne ikke gemme udsnittet: %1",
+  "Could not set the background: %1": "Kunne ikke angive baggrunden: %1",
   "Drop an image to crop it": "Slip et billede her for at beskære det",
   "Images": "Billeder",
   "Move the crop": "Flyt udsnittet",
@@ -15,9 +17,12 @@
   "Reset the crop": "Nulstil udsnittet",
   "Resize the crop": "Ændr udsnittets størrelse",
   "Save": "Gem",
+  "Save the crop and set it as the display's background": "Gem udsnittet, og brug det som skærmens baggrund",
   "Save the crop as a new image": "Gem udsnittet som et nyt billede",
   "Saved %1": "Gemt: %1",
+  "Set as background": "Brug som baggrund",
   "Show or hide the shortcuts": "Vis eller skjul genvejene",
+  "The Omarchy shell did not answer.": "Omarchys skal svarede ikke.",
   "The XDG desktop portal file chooser is not available.": "XDG-skrivebordsportalens filvælger er ikke tilgængelig.",
   "The portal file picker failed: %1": "Portalens filvælger mislykkedes: %1"
 }

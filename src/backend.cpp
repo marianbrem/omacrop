@@ -151,6 +151,52 @@ void Backend::save() {
     // Nothing changed since the last save, so a second copy would be the same.
     if (!m_savedPath.isEmpty() && QFileInfo::exists(m_savedPath))
         return;
+    saveCrop({});
+}
+
+void Backend::setAsBackground() {
+    if (!m_canSetBackground || !hasImage() || m_displayIndex < 0 || busy())
+        return;
+    const QString display = m_displays[m_displayIndex].name;
+    if (!m_savedPath.isEmpty() && QFileInfo::exists(m_savedPath))
+        requestBackground(display, m_savedPath);
+    else
+        saveCrop(display);
+}
+
+void Backend::requestBackground(const QString &display, const QString &path) {
+    m_settingBackground = true;
+    m_requestedDisplay = display;
+    m_requestedPath = path;
+    emit statusChanged();
+    emit backgroundWanted(display, QFileInfo(path).absoluteFilePath());
+}
+
+void Backend::backgroundSet(const QString &error) {
+    m_settingBackground = false;
+    if (!error.isEmpty()) {
+        // The crop itself is saved, so trying again must not save another.
+        const QString saved = m_savedPath;
+        fail(BackgroundFailed, error);
+        m_savedPath = saved;
+        return;
+    }
+    // Moved on to another crop meanwhile, which this says nothing about.
+    if (m_savedPath == m_requestedPath) {
+        m_problem = NoProblem;
+        m_problemDetail.clear();
+        m_backgroundDisplay = m_requestedDisplay;
+    }
+    emit statusChanged();
+}
+
+void Backend::setCanSetBackground(bool can) {
+    m_canSetBackground = can;
+    emit statusChanged();
+}
+
+// A display to set the background of once saved, or none.
+void Backend::saveCrop(const QString &backgroundFor) {
     m_saving = true;
     clearStatus();
     emit statusChanged();
@@ -158,7 +204,7 @@ void Backend::save() {
     const QString label = Displays::ratioLabel(m_displays[m_displayIndex].pixels);
     // Runs on the global thread pool, which the application waits for when it
     // quits, so closing the window never cuts a save short.
-    QtConcurrent::run(writeCrop, m_image, output(), m_path, label).then(this, [this, cropped](const Saved &saved) {
+    QtConcurrent::run(writeCrop, m_image, output(), m_path, label).then(this, [this, cropped, backgroundFor](const Saved &saved) {
         m_saving = false;
         if (saved.path.isEmpty()) {
             fail(SaveFailed, saved.error);
@@ -166,7 +212,10 @@ void Backend::save() {
         }
         if (cropped == m_crop)
             m_savedPath = saved.path;
-        emit statusChanged();
+        if (backgroundFor.isEmpty())
+            emit statusChanged();
+        else
+            requestBackground(backgroundFor, saved.path);
     });
 }
 
@@ -200,6 +249,8 @@ void Backend::selectDisplay(int index) {
     if (index < 0 || index >= m_displays.size() || index == m_displayIndex)
         return;
     m_pickedDisplay = m_displays[index].name;
+    m_backgroundDisplay.clear();
+    emit statusChanged();
     setDisplays(QList<Monitor>(m_displays));
 }
 
@@ -308,6 +359,7 @@ void Backend::setCrop(QRectF crop) {
 
 void Backend::clearStatus() {
     m_savedPath.clear();
+    m_backgroundDisplay.clear();
     m_problem = NoProblem;
     m_problemDetail.clear();
 }

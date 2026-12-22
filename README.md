@@ -8,6 +8,12 @@ The original is never changed. The crop is saved beside it with the aspect ratio
 
 The crop has the display's exact shape, while the name uses the common one: a 3440×1440 display is 43:18, and everyone calls it 21:9.
 
+## Set as background
+
+Press B to save the crop and make it the background of the display it is for. The other displays keep theirs.
+
+Omarchy has one background for every display, so the first time, Omacrop adds a small plugin to the Omarchy shell, in `~/.config/omarchy/plugins/omacrop.background`, that draws the crop over it on that display. The crop belongs to the theme and background it was set over: choose another in Omarchy and that shows instead, go back and the crop returns. The lock screen keeps Omarchy's background. To stop using it, run `omarchy plugin disable omacrop.background`.
+
 ## Use
 
 Open Omacrop from the app launcher, or run `omacrop photo.jpg`. Dropping an image on the window opens it too. Drag inside the crop to move it, drag an edge or corner to resize it, or scroll to resize it around its middle.
@@ -16,6 +22,7 @@ Open Omacrop from the app launcher, or run `omacrop photo.jpg`. Dropping an imag
 | --- | --- |
 | O, Ctrl+O | Open an image |
 | Space, Enter, Ctrl+S | Save the crop as a new image |
+| B | Save the crop and set it as the display's background |
 | 1–9, Tab | Choose the display |
 | Arrows | Move the crop by 10 pixels |
 | Shift+arrows | Move the crop by one pixel |
