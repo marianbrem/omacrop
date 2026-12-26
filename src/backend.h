@@ -11,8 +11,9 @@
 
 #include "displays.h"
 
-// The open image and the crop on it, in the image's own pixels. The crop
-// always has the chosen display's shape and always lies inside the image.
+// The open image and the crop on it, in the image's own pixels. The crop has
+// the chosen display's shape, is square, or is any shape at all, and always
+// lies inside the image.
 class Backend : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool hasImage READ hasImage NOTIFY imageChanged)
@@ -22,7 +23,9 @@ class Backend : public QObject {
     Q_PROPERTY(QRectF crop READ crop NOTIFY cropChanged)
     Q_PROPERTY(QRect output READ output NOTIFY cropChanged)
     Q_PROPERTY(QVariantList displays READ displays NOTIFY displaysChanged)
+    // The display last chosen, kept while the crop is square or custom.
     Q_PROPERTY(int displayIndex READ displayIndex NOTIFY displaysChanged)
+    Q_PROPERTY(Shape shape READ shape NOTIFY displaysChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY statusChanged)
     Q_PROPERTY(QString savedName READ savedName NOTIFY statusChanged)
     // The display whose background the saved crop has just become.
@@ -32,6 +35,10 @@ class Backend : public QObject {
     Q_PROPERTY(QString problemDetail READ problemDetail NOTIFY statusChanged)
 
 public:
+    // What the crop's shape follows. A custom one has each side move freely.
+    enum Shape { DisplayShape, Square, Custom };
+    Q_ENUM(Shape)
+
     // What went wrong, worded in QML so it follows a language switch.
     enum Problem { NoProblem, NotLocal, OpenFailed, SaveFailed, PickerFailed, BackgroundFailed };
     Q_ENUM(Problem)
@@ -46,6 +53,7 @@ public:
     QRect output() const;
     QVariantList displays() const;
     int displayIndex() const { return m_displayIndex; }
+    Shape shape() const { return m_shape; }
     bool busy() const { return m_opening || m_saving || m_settingBackground; }
     QString savedName() const;
     QString backgroundDisplay() const { return m_backgroundDisplay; }
@@ -68,6 +76,7 @@ public:
     // Saves the crop if it isn't yet, and makes it its display's background.
     Q_INVOKABLE void setAsBackground();
     Q_INVOKABLE void selectDisplay(int index);
+    Q_INVOKABLE void selectShape(Shape shape);
     Q_INVOKABLE void resetCrop();
     Q_INVOKABLE void nudge(qreal dx, qreal dy);
     // Resizes around the crop's middle.
@@ -91,6 +100,9 @@ private:
     QSizeF largestCrop() const;
     qreal smallestWidth() const;
     void setCrop(QRectF crop);
+    // Gives the crop the shape now chosen, about as large as it was before.
+    void reshape(const QSizeF &largestBefore, qreal ratioBefore);
+    QString label() const;
     void saveCrop(const QString &backgroundFor);
     void requestBackground(const QString &display, const QString &path);
     void clearStatus();
@@ -108,6 +120,7 @@ private:
 
     QList<Monitor> m_displays;
     int m_displayIndex = -1;
+    Shape m_shape = DisplayShape;
     QString m_pickedDisplay;
 
     bool m_opening = false;

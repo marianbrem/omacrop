@@ -22,7 +22,7 @@ ApplicationWindow {
     readonly property color quiet: Qt.alpha(theme.foreground, 0.7)
     readonly property bool editing: backend.hasImage && !help.opened
 
-    // The numbers of the enumeration in backend.h.
+    // The numbers of the enumeration in backend.h, as are those of its shape.
     function problemText(problem, detail) {
         switch (problem) {
         case 1: return qsTr("Only local files can be opened.")
@@ -48,9 +48,13 @@ ApplicationWindow {
     Shortcut { sequence: "-"; enabled: win.editing; onActivated: backend.scaleCrop(1 / 1.05) }
     Shortcut {
         sequence: "Tab"
-        enabled: !help.opened && backend.displays.length > 1
-        onActivated: backend.selectDisplay((backend.displayIndex + 1) % backend.displays.length)
+        enabled: !help.opened && backend.displays.length > (backend.shape === 0 ? 1 : 0)
+        // From a square or custom crop, back to the display it left.
+        onActivated: backend.selectDisplay(backend.shape === 0 ? (backend.displayIndex + 1) % backend.displays.length
+                                                               : backend.displayIndex)
     }
+    Shortcut { sequence: "S"; enabled: !help.opened; onActivated: backend.selectShape(1) }
+    Shortcut { sequence: "C"; enabled: !help.opened; onActivated: backend.selectShape(2) }
     Instantiator {
         model: 9
         delegate: Shortcut {
@@ -84,6 +88,49 @@ ApplicationWindow {
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
+    }
+
+    // One of the shapes to crop to, in the bar.
+    component Chip: Rectangle {
+        id: chip
+        property string name
+        property string ratio
+        property string tip
+        property bool current: false
+        signal clicked
+
+        Layout.preferredWidth: chipRow.implicitWidth + 24
+        Layout.preferredHeight: 36
+        radius: theme.radius
+        color: current ? (theme.colors.selection || "transparent")
+             : chipPointer.containsMouse ? Qt.alpha(theme.foreground, 0.08) : "transparent"
+        border.width: 1
+        border.color: current ? theme.accent : Qt.alpha(theme.foreground, 0.2)
+
+        RowLayout {
+            id: chipRow
+            anchors.centerIn: parent
+            spacing: 8
+            Label {
+                text: chip.name
+                color: win.quiet
+            }
+            Label {
+                visible: text !== ""
+                text: chip.ratio
+                color: theme.foreground
+                font.bold: true
+            }
+        }
+        MouseArea {
+            id: chipPointer
+            anchors.fill: parent
+            hoverEnabled: true
+            onClicked: chip.clicked()
+        }
+        ToolTip.visible: chipPointer.containsMouse && tip !== ""
+        ToolTip.delay: 500
+        ToolTip.text: tip
     }
 
     component Shade: Rectangle {
@@ -298,97 +345,107 @@ ApplicationWindow {
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 60
+                Layout.preferredHeight: bar.stacked ? 104 : 60
                 color: theme.colors.dark_background || theme.background
 
-                RowLayout {
+                GridLayout {
+                    id: bar
+                    objectName: "bar"
                     anchors.fill: parent
                     anchors.leftMargin: 14
                     anchors.rightMargin: 14
-                    spacing: 8
+                    // The shapes get a row of their own when all won't fit in one.
+                    readonly property bool stacked: width < shapes.implicitWidth + columnSpacing + actions.implicitWidth
+                    columns: stacked ? 1 : 2
+                    columnSpacing: 8
+                    rowSpacing: 0
 
-                    Repeater {
-                        model: backend.displays
-                        delegate: Rectangle {
-                            id: chip
-                            required property var modelData
-                            required property int index
-                            readonly property bool current: index === backend.displayIndex
-                            objectName: "display" + index
-                            Layout.preferredWidth: chipRow.implicitWidth + 24
-                            Layout.preferredHeight: 36
-                            radius: theme.radius
-                            color: current ? (theme.colors.selection || "transparent")
-                                 : chipPointer.containsMouse ? Qt.alpha(theme.foreground, 0.08) : "transparent"
-                            border.width: 1
-                            border.color: current ? theme.accent : Qt.alpha(theme.foreground, 0.2)
+                    RowLayout {
+                        id: shapes
+                        spacing: 8
 
-                            RowLayout {
-                                id: chipRow
-                                anchors.centerIn: parent
-                                spacing: 8
-                                Label {
-                                    text: chip.modelData.name
-                                    color: win.quiet
-                                }
-                                Label {
-                                    text: chip.modelData.ratio
-                                    color: theme.foreground
-                                    font.bold: true
-                                }
+                        Repeater {
+                            model: backend.displays
+                            delegate: Chip {
+                                required property var modelData
+                                required property int index
+                                objectName: "display" + index
+                                name: modelData.name
+                                ratio: modelData.ratio
+                                current: backend.shape === 0 && index === backend.displayIndex
+                                tip: (modelData.description + "  "
+                                      + win.pixels(modelData.pixels.width, modelData.pixels.height)).trim()
+                                onClicked: backend.selectDisplay(index)
                             }
-                            MouseArea {
-                                id: chipPointer
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                onClicked: backend.selectDisplay(chip.index)
-                            }
-                            ToolTip.visible: chipPointer.containsMouse
-                            ToolTip.delay: 500
-                            ToolTip.text: (chip.modelData.description + "  "
-                                           + win.pixels(chip.modelData.pixels.width, chip.modelData.pixels.height)).trim()
+                        }
+                        Rectangle {
+                            visible: backend.displays.length > 0
+                            Layout.preferredWidth: 1
+                            Layout.preferredHeight: 20
+                            color: Qt.alpha(theme.foreground, 0.2)
+                        }
+                        Chip {
+                            objectName: "square"
+                            name: qsTr("Square")
+                            ratio: "1:1"
+                            current: backend.shape === 1
+                            onClicked: backend.selectShape(1)
+                        }
+                        Chip {
+                            objectName: "custom"
+                            name: qsTr("Custom")
+                            current: backend.shape === 2
+                            tip: qsTr("Crop to any shape")
+                            onClicked: backend.selectShape(2)
                         }
                     }
 
-                    Label {
-                        objectName: "status"
-                        Layout.fillWidth: true
-                        Layout.leftMargin: 8
-                        Layout.rightMargin: 8
-                        elide: Text.ElideMiddle
-                        textFormat: Text.PlainText
-                        color: backend.problem ? (theme.colors.red || theme.foreground)
-                             : backend.savedName ? theme.accent : win.quiet
-                        text: backend.problem ? win.problemText(backend.problem, backend.problemDetail)
-                            : backend.backgroundDisplay ? qsTr("%1 is now the background on %2").arg(backend.savedName).arg(backend.backgroundDisplay)
-                            : backend.savedName ? qsTr("Saved %1").arg(backend.savedName)
-                            : backend.hasImage ? win.pixels(backend.output.width, backend.output.height) : ""
-                    }
+                    RowLayout {
+                        id: actions
+                        spacing: 8
 
-                    Button {
-                        visible: backend.hasImage
-                        text: qsTr("Open")
-                        flat: true
-                        Material.roundedScale: theme.radius
-                        focusPolicy: Qt.NoFocus
-                        onClicked: picker.openImage()
-                    }
-                    Button {
-                        objectName: "backgroundButton"
-                        visible: backend.hasImage && backend.canSetBackground
-                        enabled: !backend.busy && backend.displayIndex >= 0
-                        text: qsTr("Set as background")
-                        flat: true
-                        Material.roundedScale: theme.radius
-                        focusPolicy: Qt.NoFocus
-                        onClicked: backend.setAsBackground()
-                    }
-                    AccentButton {
-                        objectName: "saveButton"
-                        visible: backend.hasImage
-                        enabled: !backend.busy && backend.displayIndex >= 0
-                        text: qsTr("Save")
-                        onClicked: backend.save()
+                        Label {
+                            objectName: "status"
+                            Layout.fillWidth: true
+                            // A long message is cut short rather than asking for room.
+                            Layout.preferredWidth: 120
+                            Layout.leftMargin: 8
+                            Layout.rightMargin: 8
+                            elide: Text.ElideMiddle
+                            textFormat: Text.PlainText
+                            color: backend.problem ? (theme.colors.red || theme.foreground)
+                                 : backend.savedName ? theme.accent : win.quiet
+                            text: backend.problem ? win.problemText(backend.problem, backend.problemDetail)
+                                : backend.backgroundDisplay ? qsTr("%1 is now the background on %2").arg(backend.savedName).arg(backend.backgroundDisplay)
+                                : backend.savedName ? qsTr("Saved %1").arg(backend.savedName)
+                                : backend.hasImage ? win.pixels(backend.output.width, backend.output.height) : ""
+                        }
+
+                        Button {
+                            visible: backend.hasImage
+                            text: qsTr("Open")
+                            flat: true
+                            Material.roundedScale: theme.radius
+                            focusPolicy: Qt.NoFocus
+                            onClicked: picker.openImage()
+                        }
+                        Button {
+                            objectName: "backgroundButton"
+                            visible: backend.hasImage && backend.canSetBackground
+                            enabled: !backend.busy && backend.shape === 0 && backend.displayIndex >= 0
+                            text: qsTr("Set as background")
+                            flat: true
+                            Material.roundedScale: theme.radius
+                            focusPolicy: Qt.NoFocus
+                            onClicked: backend.setAsBackground()
+                        }
+                        AccentButton {
+                            objectName: "saveButton"
+                            visible: backend.hasImage
+                            enabled: !backend.busy && backend.crop.width > 0
+                            text: qsTr("Save")
+                            onClicked: backend.save()
+                        }
                     }
                 }
             }
@@ -423,6 +480,8 @@ ApplicationWindow {
                     { keys: "Space", action: qsTr("Save the crop as a new image") },
                     { keys: "B", action: qsTr("Save the crop and set it as the display's background") },
                     { keys: "1–9, Tab", action: qsTr("Choose the display") },
+                    { keys: "S", action: qsTr("Crop to a square") },
+                    { keys: "C", action: qsTr("Crop to any shape") },
                     { keys: "← ↑ ↓ →", action: qsTr("Move the crop") },
                     { keys: "Shift + ← ↑ ↓ →", action: qsTr("Move the crop by one pixel") },
                     { keys: "+ / −", action: qsTr("Resize the crop") },

@@ -146,7 +146,7 @@ void Backend::open(const QUrl &url) {
 }
 
 void Backend::save() {
-    if (!hasImage() || m_displayIndex < 0 || busy())
+    if (m_crop.isEmpty() || busy())
         return;
     // Nothing changed since the last save, so a second copy would be the same.
     if (!m_savedPath.isEmpty() && QFileInfo::exists(m_savedPath))
@@ -155,7 +155,7 @@ void Backend::save() {
 }
 
 void Backend::setAsBackground() {
-    if (!m_canSetBackground || !hasImage() || m_displayIndex < 0 || busy())
+    if (!m_canSetBackground || !hasImage() || m_shape != DisplayShape || m_displayIndex < 0 || busy())
         return;
     const QString display = m_displays[m_displayIndex].name;
     if (!m_savedPath.isEmpty() && QFileInfo::exists(m_savedPath))
@@ -201,10 +201,9 @@ void Backend::saveCrop(const QString &backgroundFor) {
     clearStatus();
     emit statusChanged();
     const QRectF cropped = m_crop;
-    const QString label = Displays::ratioLabel(m_displays[m_displayIndex].pixels);
     // Runs on the global thread pool, which the application waits for when it
     // quits, so closing the window never cuts a save short.
-    QtConcurrent::run(writeCrop, m_image, output(), m_path, label).then(this, [this, cropped, backgroundFor](const Saved &saved) {
+    QtConcurrent::run(writeCrop, m_image, output(), m_path, label()).then(this, [this, cropped, backgroundFor](const Saved &saved) {
         m_saving = false;
         if (saved.path.isEmpty()) {
             fail(SaveFailed, saved.error);
@@ -234,24 +233,54 @@ void Backend::setDisplays(const QList<Monitor> &displays) {
         if (displays[i].name == m_pickedDisplay)
             m_displayIndex = i;
     emit displaysChanged();
+    reshape(before, shape);
+}
 
+void Backend::reshape(const QSizeF &largestBefore, qreal ratioBefore) {
     if (m_crop.isEmpty())
         resetCrop();
-    else if (!qFuzzyCompare(shape, ratio())) {
+    else if (!qFuzzyCompare(ratioBefore, ratio())) {
         const QPointF middle = m_crop.center();
-        QRectF next({}, largestCrop() * (m_crop.width() / before.width()));
+        QRectF next({}, largestCrop() * (m_crop.width() / largestBefore.width()));
         next.moveCenter(middle);
         setCrop(next);
     }
 }
 
 void Backend::selectDisplay(int index) {
-    if (index < 0 || index >= m_displays.size() || index == m_displayIndex)
+    if (index < 0 || index >= m_displays.size() || (m_shape == DisplayShape && index == m_displayIndex))
         return;
+    const QSizeF before = largestCrop();
+    const qreal shape = ratio();
+    m_shape = DisplayShape;
+    m_displayIndex = index;
     m_pickedDisplay = m_displays[index].name;
     m_backgroundDisplay.clear();
+    emit displaysChanged();
     emit statusChanged();
-    setDisplays(QList<Monitor>(m_displays));
+    reshape(before, shape);
+}
+
+void Backend::selectShape(Shape shape) {
+    if (shape == m_shape)
+        return;
+    const QSizeF before = largestCrop();
+    const qreal ratioBefore = ratio();
+    m_shape = shape;
+    m_backgroundDisplay.clear();
+    emit displaysChanged();
+    emit statusChanged();
+    reshape(before, ratioBefore);
+}
+
+// What the crop's shape is called in the saved file's name.
+QString Backend::label() const {
+    if (m_shape == Square)
+        return QStringLiteral("1:1");
+    // A free shape rarely has a ratio worth reading, so it goes by its size.
+    if (m_shape == Custom)
+        return QStringLiteral("%1:%2").arg(output().width()).arg(output().height());
+    return Displays::ratioLabel(m_displays[m_displayIndex].pixels);
 }
 
 QVariantList Backend::displays() const {
@@ -265,6 +294,11 @@ QVariantList Backend::displays() const {
 }
 
 qreal Backend::ratio() const {
+    if (m_shape == Square)
+        return 1;
+    // A custom crop's own shape, which resizing around its middle keeps.
+    if (m_shape == Custom)
+        return m_crop.isEmpty() ? 0 : m_crop.width() / m_crop.height();
     if (m_displayIndex < 0)
         return 0;
     const QSize pixels = m_displays[m_displayIndex].pixels;
@@ -272,7 +306,7 @@ qreal Backend::ratio() const {
 }
 
 QSizeF Backend::largestCrop() const {
-    if (!hasImage() || m_displayIndex < 0)
+    if (!hasImage() || ratio() <= 0)
         return {};
     const qreal width = std::min(qreal(m_image.width()), m_image.height() * ratio());
     return {width, width / ratio()};
@@ -294,7 +328,7 @@ QRect Backend::output() const {
 }
 
 void Backend::resetCrop() {
-    QRectF crop({}, largestCrop());
+    QRectF crop({}, m_shape == Custom ? QSizeF(m_image.size()) : largestCrop());
     crop.moveCenter(QRectF(m_image.rect()).center());
     setCrop(crop);
 }
@@ -319,6 +353,23 @@ void Backend::dragMove(qreal dx, qreal dy) {
 void Backend::dragResize(int horizontal, int vertical, qreal dx, qreal dy) {
     if (m_dragStart.isEmpty() || (!horizontal && !vertical))
         return;
+    if (m_shape == Custom) {
+        // Only the grabbed sides move, up to the image's edge and no closer
+        // to the opposite one than 16 pixels.
+        QRectF next = m_dragStart;
+        const qreal minWidth = std::min(16.0, next.width());
+        const qreal minHeight = std::min(16.0, next.height());
+        if (horizontal > 0)
+            next.setRight(std::max(std::min(next.right() + dx, qreal(m_image.width())), next.left() + minWidth));
+        else if (horizontal < 0)
+            next.setLeft(std::min(std::max(next.left() + dx, 0.0), next.right() - minWidth));
+        if (vertical > 0)
+            next.setBottom(std::max(std::min(next.bottom() + dy, qreal(m_image.height())), next.top() + minHeight));
+        else if (vertical < 0)
+            next.setTop(std::min(std::max(next.top() + dy, 0.0), next.bottom() - minHeight));
+        setCrop(next);
+        return;
+    }
     // The opposite side stays put; a side not grabbed grows both ways, and
     // setCrop() slides it back when it meets the image's edge.
     qreal width = 0;

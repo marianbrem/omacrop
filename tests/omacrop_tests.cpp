@@ -322,6 +322,70 @@ private slots:
         QCOMPARE(backend.output().height(), 600);
     }
 
+    void squareAndCustomNeedNoDisplay() {
+        QTemporaryDir dir;
+        QVERIFY(picture(800, 600).save(dir.filePath("a.png")));
+        Backend backend;
+        QVERIFY(load(backend, dir.filePath("a.png")));
+        backend.selectShape(Backend::Square);
+        QCOMPARE(backend.output(), QRect(100, 0, 600, 600));
+        backend.scaleCrop(0.5);
+        QVERIFY(sound(backend, 1));
+        QVERIFY(save(backend));
+        QCOMPARE(backend.savedName(), QString("a-1x1.png"));
+        QCOMPARE(QImage(dir.filePath("a-1x1.png")).size(), QSize(300, 300));
+
+        // Custom starts from the crop there is, and resets to the whole image.
+        const QRectF square = backend.crop();
+        backend.selectShape(Backend::Custom);
+        QCOMPARE(backend.crop(), square);
+        backend.resetCrop();
+        QCOMPARE(backend.output(), QRect(0, 0, 800, 600));
+
+        // Only the grabbed sides move, within the image and never past each other.
+        const auto drag = [&](int x, int y, qreal dx, qreal dy) {
+            backend.beginDrag();
+            backend.dragResize(x, y, dx, dy);
+        };
+        drag(1, 0, -300, 50);
+        QCOMPARE(backend.crop(), QRectF(0, 0, 500, 600));
+        drag(-1, -1, 100, 200);
+        QCOMPARE(backend.crop(), QRectF(100, 200, 400, 400));
+        drag(0, 1, 0, -100);
+        QCOMPARE(backend.crop(), QRectF(100, 200, 400, 300));
+        drag(-1, 1, 5000, 5000);
+        QCOMPARE(backend.crop(), QRectF(484, 200, 16, 400));
+        drag(1, -1, 5000, -5000);
+        QCOMPARE(backend.crop(), QRectF(484, 0, 316, 600));
+        drag(-1, 1, -84, -300);
+        QCOMPARE(backend.crop(), QRectF(400, 0, 400, 300));
+
+        // Resizing around the middle keeps the shape it was given.
+        backend.scaleCrop(0.5);
+        QCOMPARE(backend.output().size(), QSize(200, 150));
+        QVERIFY(save(backend));
+        QCOMPARE(backend.savedName(), QString("a-200x150.png"));
+
+        // Displays coming and going leave such a crop alone.
+        const QRectF custom = backend.crop();
+        backend.setDisplays({wide(), tall()});
+        backend.setDisplays({wide()});
+        QCOMPARE(backend.crop(), custom);
+        QCOMPARE(backend.shape(), Backend::Custom);
+
+        // They have no display to be the background of.
+        QSignalSpy wanted(&backend, &Backend::backgroundWanted);
+        backend.setCanSetBackground(true);
+        backend.setAsBackground();
+        QVERIFY(!backend.busy());
+        QCOMPARE(wanted.size(), 0);
+
+        // The display chosen all along can be gone back to.
+        backend.selectDisplay(0);
+        QCOMPARE(backend.shape(), Backend::DisplayShape);
+        QVERIFY(sound(backend, 3440.0 / 1440));
+    }
+
     void savingNeverOverwrites() {
         QTemporaryDir dir;
         const QString original = dir.filePath("my.photo.png");
@@ -736,6 +800,22 @@ private slots:
         QTest::mouseClick(window, Qt::LeftButton, {}, chip->mapToScene({10, 10}).toPoint());
         QCOMPARE(backend.displayIndex(), 1);
 
+        QTest::keyClick(window, Qt::Key_S);
+        QCOMPARE(backend.shape(), Backend::Square);
+        QTest::keyClick(window, Qt::Key_C);
+        QCOMPARE(backend.shape(), Backend::Custom);
+        for (const auto &[name, shape] : {std::pair{"square", Backend::Square}, {"custom", Backend::Custom}}) {
+            auto *option = item(window->contentItem(), name);
+            QVERIFY(option);
+            QTest::mouseClick(window, Qt::LeftButton, {}, option->mapToScene({10, 10}).toPoint());
+            QCOMPARE(backend.shape(), shape);
+        }
+        // Tab goes back to the display left behind.
+        QTest::keyClick(window, Qt::Key_Tab);
+        QCOMPARE(backend.shape(), Backend::DisplayShape);
+        QCOMPARE(backend.displayIndex(), 1);
+        backend.resetCrop();
+
         QTest::keyClick(window, Qt::Key_Space);
         QTRY_COMPARE(status->property("text").toString(), QString("Saved a-9x16.png"));
 
@@ -747,6 +827,14 @@ private slots:
         QTest::keyClick(window, Qt::Key_B);
         backend.backgroundSet({});
         QCOMPARE(status->property("text").toString(), QString("a-9x16.png is now the background on HDMI-A-1"));
+
+        // In a narrow window the shapes and the buttons don't overlap.
+        window->resize(640, 460);
+        auto *custom = item(window->contentItem(), "custom");
+        auto *bar = item(window->contentItem(), "bar");
+        QVERIFY(custom && bar);
+        QTRY_VERIFY(bar->property("stacked").toBool());
+        QTRY_VERIFY(custom->mapToScene({0, custom->height()}).y() <= status->mapToScene({0, 0}).y());
 
         auto *help = window->findChild<QObject *>("help");
         QTest::keyClick(window, '?');

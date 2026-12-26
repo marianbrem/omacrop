@@ -6,6 +6,9 @@
   "Could not open the image: %1": "Could not open the image: %1",
   "Could not save the crop: %1": "Could not save the crop: %1",
   "Could not set the background: %1": "Could not set the background: %1",
+  "Crop to a square": "Crop to a square",
+  "Crop to any shape": "Crop to any shape",
+  "Custom": "Custom",
   "Drop an image to crop it": "Drop an image to crop it",
   "Images": "Images",
   "Move the crop": "Move the crop",
@@ -22,6 +25,7 @@
   "Saved %1": "Saved %1",
   "Set as background": "Set as background",
   "Show or hide the shortcuts": "Show or hide the shortcuts",
+  "Square": "Square",
   "The Omarchy shell did not answer.": "The Omarchy shell did not answer.",
   "The XDG desktop portal file chooser is not available.": "The XDG desktop portal file chooser is not available.",
   "The portal file picker failed: %1": "The portal file picker failed: %1"

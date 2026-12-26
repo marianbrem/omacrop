@@ -6,6 +6,9 @@
   "Could not open the image: %1": "Kunne ikke åbne billedet: %1",
   "Could not save the crop: %1": "Kunne ikke gemme udsnittet: %1",
   "Could not set the background: %1": "Kunne ikke angive baggrunden: %1",
+  "Crop to a square": "Beskær til et kvadrat",
+  "Crop to any shape": "Beskær til en vilkårlig form",
+  "Custom": "Tilpasset",
   "Drop an image to crop it": "Slip et billede her for at beskære det",
   "Images": "Billeder",
   "Move the crop": "Flyt udsnittet",
@@ -22,6 +25,7 @@
   "Saved %1": "Gemt: %1",
   "Set as background": "Brug som baggrund",
   "Show or hide the shortcuts": "Vis eller skjul genvejene",
+  "Square": "Kvadrat",
   "The Omarchy shell did not answer.": "Omarchys skal svarede ikke.",
   "The XDG desktop portal file chooser is not available.": "XDG-skrivebordsportalens filvælger er ikke tilgængelig.",
   "The portal file picker failed: %1": "Portalens filvælger mislykkedes: %1"
